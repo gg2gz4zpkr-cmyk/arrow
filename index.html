@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A letter for you</title>
+<meta name="claude:search" content="A playful interactive love letter. Shoot an arrow at a floating envelope, then answer a question whose No button runs away. Pink sky with falling hearts, flowers and a pixel bunny.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 20%,#ffe3ee,#ffb6d0 75%);color:#8a1f4d;font:18px/1.45 "Trebuchet MS",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="Aim at the letter and release to shoot. Press space to shoot straight at it."></canvas>
+<style>
+#card{position:fixed;left:50%;top:50%;translate:-50% -50%;width:min(330px,88vw);height:440px;background:#fff7fa;color:#6b1a40;border-radius:26px;text-align:center;box-shadow:0 0 60px #e0408066;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#card[hidden]{display:none}
+@keyframes pop{from{scale:.2;opacity:0}}
+#card{border:5px solid transparent;box-sizing:border-box;background:linear-gradient(#fff7fa,#fff0f6) padding-box,linear-gradient(120deg,#ff4f9a,#ffd1e6,#d6247a,#fff,#ff8cc0,#ff4f9a) border-box;background-size:auto,300% 300%;animation:pop .5s cubic-bezier(.2,1.6,.4,1),shimmer 3s linear infinite}
+@keyframes shimmer{to{background-position:0 0,300% 0}}
+h1{font-size:23px;margin:26px 18px 8px}
+svg{width:160px;height:170px;shape-rendering:crispEdges}
+#card button{position:absolute;bottom:52px;width:110px;padding:12px;border-radius:99px;border:2px solid #6b1a40;background:#fff;color:#6b1a40;transition:left .18s,top .18s,scale .2s}
+#yes{left:35px;background:#ff8fb8!important}#no{left:calc(100% - 145px)}
+#after{margin:14px 24px}
+#read{white-space:nowrap;position:absolute;left:50%;translate:-50% 0;bottom:34px!important;width:auto!important;padding:12px 24px!important;background:#ff8fb8!important}
+#letter{position:fixed;inset:0;z-index:5;overflow:auto;background:#ffd1e6cc;backdrop-filter:blur(4px);padding:18px 12px 40px}
+#letter[hidden]{display:none}
+#paper{max-width:560px;margin:0 auto;background:#fff7fa;color:#6b1a40;border:4px solid #ff8fb8;border-radius:18px;padding:26px 22px;box-shadow:0 10px 50px #e0408066;font-size:17px;line-height:1.6}
+#paper p{margin:0 0 16px}#paper .m{font-family:monospace;font-size:13px;word-break:break-word;background:#ffe3ee;padding:10px;border-radius:10px}
+#paper button{border:2px solid #6b1a40;background:#ff8fb8;color:#6b1a40;border-radius:99px;padding:9px 18px;margin:0 8px 8px 0}
+</style>
+<div id="card" hidden role="dialog" aria-live="polite">
+<h1 id="q"></h1><svg id="bun" viewBox="0 0 12 14" aria-hidden="true"></svg>
+<p id="after"></p>
+<button id="read" hidden>Open the letter ♥</button><button id="yes">Yes</button><button id="no">No</button>
+</div>
+<div id="letter" hidden><div id="paper"></div></div>
+<script>
+// ✏ EDIT THESE
+const FROM="someone who likes you", QUESTION="Would you want to accept this message?", YAY="I will say it to you later. ♥", AFTER="Just listen to what I say.";
+
+const $=id=>document.getElementById(id),c=$("c"),x=c.getContext("2d");
+function bunny(happy){
+ const map=["..##....##..","..#p#..#p#..","..#p#..#p#..","..#p#..#p#..","..########..",".##########.","############","############","############","#pp######pp#",".##########.","..########.."];
+ let s="";map.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=".")s+=`<rect x="${i}" y="${j}" width="1" height="1" fill="${ch=="p"?"#f29bb2":"#fff"}" stroke="#e8a0bd" stroke-width=".08"/>`}));
+ const r=(a,b,w,h,f="#6b1a40")=>s+=`<rect x="${a}" y="${b}" width="${w}" height="${h}" fill="${f}"/>`;
+ if(happy){[2,8].forEach(a=>{r(a,8,1,1);r(a+1,7,1,1);r(a+2,8,1,1)})}else{r(3,7,1,2);r(8,7,1,2)}
+ r(5,9,2,1,"#e0567a");r(5,10,2,happy?1:.4);$("bun").innerHTML=s}
+const pinks=["#ff6fa5","#e83e7f","#ff94bd","#f45c9c"];
+const glit=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()*7,1+Math.random()*3.5,["#fff","#ff4f9a","#ff8cc0","#d6247a","#ffd1e6"][Math.random()*5|0]]);
+let W,H,aim=-Math.PI/2,arrow=null,open=false,won=false,t=0,hearts=[];
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",size);size();
+const env=()=>({x:W/2+Math.sin(t/60)*Math.min(70,W*.18),y:H*.26});
+const bow=()=>({x:W/2,y:H*.76});
+function point(e){const b=bow();aim=Math.max(-2.7,Math.min(-.44,Math.atan2(Math.min(e.clientY-b.y,-20),e.clientX-b.x)))}
+function shoot(){if(arrow||open)return;const b=bow();arrow={x:b.x,y:b.y,a:aim}}
+c.onpointermove=point;c.onpointerdown=point;c.onpointerup=e=>{point(e);shoot()};
+c.onkeydown=e=>{if(e.key==" "){const b=bow(),n=env();aim=Math.atan2(n.y-b.y,n.x-b.x);shoot()}};
+function heart(px,py,s,col){x.fillStyle=col;x.beginPath();x.moveTo(px,py+s);x.bezierCurveTo(px-s*2,py-s*.4,px-s*.6,py-s*1.6,px,py-s*.5);x.bezierCurveTo(px+s*.6,py-s*1.6,px+s*2,py-s*.4,px,py+s);x.fill()}
+function flower(px,py,s,col){x.fillStyle=col;for(let i=0;i<5;i++){const a=i*1.2566+t/60;x.beginPath();x.arc(px+Math.cos(a)*s*.7,py+Math.sin(a)*s*.7,s*.55,0,7);x.fill()}x.fillStyle="#fff";x.beginPath();x.arc(px,py,s*.4,0,7);x.fill()}
+function drawArrow(px,py,a){x.save();x.translate(px,py);x.rotate(a);x.strokeStyle="#8a1f4d";x.lineWidth=3;x.beginPath();x.moveTo(-30,0);x.lineTo(30,0);x.moveTo(-30,0);x.lineTo(-40,-8);x.moveTo(-30,0);x.lineTo(-40,8);x.stroke();x.rotate(Math.PI/2);heart(0,-34,8,"#f29bb2");x.restore()}
+function loop(){
+ t++;x.clearRect(0,0,W,H);
+ glit.forEach(([a,b,p,z,col],i)=>{const k=Math.abs(Math.sin(t/(14+i%17)+p)),px=a*W,py=b*H,q=z*(.4+k);x.globalAlpha=.25+.75*k;x.fillStyle=col;x.beginPath();
+  if(i%4){x.moveTo(px,py-q);x.lineTo(px+q*.6,py);x.lineTo(px,py+q);x.lineTo(px-q*.6,py)}else{for(let j=0;j<8;j++){const g=j*.7854,d=j%2?q*.35:q*2.4;x.lineTo(px+Math.cos(g)*d,py+Math.sin(g)*d)}}x.fill()});x.globalAlpha=1;
+ if(!open){
+  const n=env(),b=bow();
+  x.fillStyle="#fff7fa";x.fillRect(n.x-55,n.y-36,110,72);x.strokeStyle="#d6336c";x.lineWidth=3;x.strokeRect(n.x-55,n.y-36,110,72);
+  x.beginPath();x.moveTo(n.x-55,n.y-36);x.lineTo(n.x,n.y+6);x.lineTo(n.x+55,n.y-36);x.stroke();heart(n.x,n.y+6,10,"#e0567a");
+  x.textAlign="center";x.font="17px Trebuchet MS,sans-serif";x.fillStyle="#8a1f4d";x.fillText("A letter from someone that",n.x,n.y+64,W-20);x.fillText("annoys you alot",n.x,n.y+86,W-20);
+  x.fillText("Aim for the heart, then let go",W/2,H*.9);
+  x.save();x.translate(b.x,b.y);x.rotate(aim);x.strokeStyle="#d6336c";x.lineWidth=7;x.beginPath();x.arc(-25,0,55,-1.1,1.1);x.stroke();x.lineWidth=1;x.beginPath();x.moveTo(0,-49);x.lineTo(arrow?0:-28,0);x.lineTo(0,49);x.stroke();x.restore();
+  if(!arrow)drawArrow(b.x,b.y,aim);
+  else{arrow.x+=Math.cos(arrow.a)*14;arrow.y+=Math.sin(arrow.a)*14;drawArrow(arrow.x,arrow.y,arrow.a);
+   const tx=arrow.x+Math.cos(arrow.a)*30,ty=arrow.y+Math.sin(arrow.a)*30;
+   if(Math.abs(tx-n.x)<65&&Math.abs(ty-n.y)<46){open=true;arrow=null;burst(n.x,n.y,60);accept()}
+   else if(tx<0||tx>W||ty<0)arrow=null}
+ }
+ if(t%(won?5:12)==0)hearts.push({x:Math.random()*W,y:-20,vx:Math.random()-.5,vy:1,s:6+Math.random()*7,c:pinks[Math.random()*4|0],f:Math.random()<.5});
+ hearts=hearts.filter(h=>h.y<H+30);hearts.forEach(h=>{h.x+=h.vx;h.y+=h.vy;h.vy+=.05;h.vy=Math.min(h.vy,2);(h.f?flower:heart)(h.x,h.y,h.s,h.c)});
+ requestAnimationFrame(loop)}
+function burst(px,py,n){while(n--)hearts.push({x:px,y:py,vx:Math.random()*4-2,vy:Math.random()*-4,s:5+Math.random()*8,c:pinks[Math.random()*4|0],f:Math.random()<.3})}
+let dodges=0;
+function dodge(e){e.preventDefault();const no=$("no"),card=$("card");let l,p,tries=0;const y=$("yes");
+ do{l=10+Math.random()*(card.clientWidth-130);p=70+Math.random()*(card.clientHeight-130)}while(tries++<50&&Math.abs(l-y.offsetLeft)<125&&Math.abs(p-y.offsetTop)<70);
+ no.style.left=l+"px";no.style.top=p+"px";no.style.bottom="auto";y.style.scale=1+Math.min(++dodges,6)*.06}
+["pointerenter","pointerdown","click"].forEach(k=>$("no").addEventListener(k,dodge));
+function accept(){won=true;$("q").textContent=YAY;$("after").textContent=AFTER;bunny(true);$("yes")?.remove();$("no")?.remove();$("read").hidden=false;$("card").hidden=false;openLetter()}
+function openLetter(){const old=paper.querySelector("svg");if(old)old.remove();const b=$("bun").cloneNode(true);b.removeAttribute("id");b.style.cssText="display:block;margin:0 auto 10px;width:120px;height:130px";paper.prepend(b);$("letter").hidden=false;$("letter").scrollTop=0}
+
+const MORSE=".. / .... --- .--. . / - .... .. ... / -.-. .... .-. .. ... - -- .- ... / -... .-. .. -. --. ... / -.-- --- ..- / .- ... / -- ..- -.-. .... / .... .- .--. .--. .. -. . ... ... / .- ... / -.-- --- ..- / -... .-. .. -. --. / .. -. - --- / -- -.-- / .-.. .. ..-. . .-.-.- / .. / .... --- .--. . / -.-- --- ..- / . -. .--- --- -.-- / -.-- --- ..- .-. / -.. .- -.-- --..-- / . .- - / .-.. --- - ... / --- ..-. / --. --- --- -.. / ..-. --- --- -.. --..-- / .-. . -.-. . .. ...- . / --. .. ..-. - ... / - .... .- - / -.-- --- ..- / .-.. .. -.- . --..-- / .- -. -.. / ... .--. . -. -.. / - .. -- . / .-- .. - .... / - .... . / .--. . --- .--. .-.. . / .-- .... --- / -- .- - - . .-. / - --- / -.-- --- ..- .-.-.- / -.-- --- ..- / -.. . ... . .-. ...- . / .- .-.. .-.. / - .... . / --. --- --- -.. / - .... .. -. --. ... / .. -. / - .... .. ... / .-- --- .-. .-.. -.. --..-- / .- -. -.. / .. / .... --- .--. . / -.-- --- ..- / -. . ...- . .-. / ..-. --- .-. --. . - / - .... .- - .-.-.-";
+const TB={".-":"a","-...":"b","-.-.":"c","-..":"d",".":"e","..-.":"f","--.":"g","....":"h","..":"i",".---":"j","-.-":"k",".-..":"l","--":"m","-.":"n","---":"o",".--.":"p","--.-":"q",".-.":"r","...":"s","-":"t","..-":"u","...-":"v",".--":"w","-..-":"x","-.--":"y","--..":"z",".-.-.-":".","--..--":","};
+let dec=MORSE.split(" / ").map(w=>w.split(" ").map(k=>TB[k]||"?").join("")).join(" ");dec=dec.replace("christmas","Christmas");dec=dec.charAt(0).toUpperCase()+dec.slice(1).replace(/\. (\w)/g,(m,a)=>". "+a.toUpperCase()).replace(/\bi\b/g,"I");
+const P=[
+`Merry Christmas my beb, my antukin, my 11:11, my kulot, and of course my cutest prettiest crush HAHAHAHHA!!`,
+`It’s our first Christmas together, ket magkalayo us im happy for us, and honestly, I’m really glad that I get to spend this special occasion with you. Out of all the things that happened this year, meeting you is definitely one of the things I’m most thankful for. Who would’ve thought that someone I barely talked to before would become someone I get to greet on Christmas and someone I look forward to talking to everyday, and ragebaiting you more, HAHAHAHA.`,
+`I just want to say thank you for being part of my year. Thank you for making my ordinary days a little more special, for listening to my random stories, for tolerating my panggugulo sayo HWHAHHAA at sa mga sobra kong corny na jokes, and for making me feel appreciated in your own little ways. You may not realize it, but even the smallest things you do can make me happy.`,
+"MORSE",
+`I also hope that we get to celebrate more Christmases together. More calls, more random conversations, more kulitan, more tampuhan na mabilis lang dapat HAHAHAHA, and more memories that we can look back on. I know we still have a lot to learn about each other, but I’m genuinely excited for all the moments that we haven’t experienced yet.`,
+`And lastly, I hope you know how much you mean to me. I’m really thankful that out of all the people I could’ve met, I got to meet you. Thank you for being my beb, my favorite notification, my little distraction, and one of the best parts of my year. I may not always know the perfect words to express how much I appreciate you, but I hope my actions make you feel it.`,
+`Merry Christmas again bebiiiiii!! Enjoy your day, don’t forget to eat, and please don’t sleep the entire day HAHAHAHAHA. I love youuu, and I’m looking forward to making more memories with you.`,
+`That’s all for my simple letter HWHAHAHHAHA, thank you bebiiiiii`];
+const paper=$("paper");
+P.forEach(t=>{const p=document.createElement("p");if(t=="MORSE"){p.className="m";p.textContent=MORSE;const d=document.createElement("p");d.hidden=true;d.textContent=dec;const b=document.createElement("button");b.textContent="Tap to decode";b.style.marginTop="10px";b.onclick=()=>{d.hidden=!d.hidden;b.textContent=d.hidden?"Tap to decode":"Hide"};p.append(document.createElement("br"),b);paper.append(p,d);d.style.cssText="font-style:italic";return}p.textContent=t;paper.append(p)});
+const cl=document.createElement("button");cl.textContent="Close";cl.onclick=()=>{$("letter").hidden=true;$("card").hidden=true;won=false;arrow=null;open=false;dodges=0;c.focus()};paper.append(cl);
+$("read").onclick=openLetter;
+loop();
+</script></body></html>
